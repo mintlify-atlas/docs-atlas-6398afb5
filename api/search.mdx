@@ -1,0 +1,200 @@
+---
+title: "POST /search — Batch Visual and Text Search"
+sidebarTitle: "POST /search"
+description: "Search a PixelRAG visual index with text, base64 images, or pre-computed embeddings. Returns ranked tile hits with scores and metadata."
+---
+
+The `/search` endpoint accepts a batch of queries and returns the top-ranked document tile chunks for each one. Queries can be plain text, base64-encoded images, or pre-computed L2-normalized embeddings. A single request can contain multiple queries (batch search), but all queries in one request must use the same query type — you cannot mix pre-computed embeddings with text or image fields in the same request.
+
+**Method:** `POST`  
+**Path:** `/search`  
+**Content-Type:** `application/json`
+
+## Request Body
+
+<ParamField body="queries" type="array" required>
+  List of query objects. Each object must have exactly one of `text`, `image`, or `embedding` populated. All queries in a single request must use the same type.
+
+  <Expandable title="Query object fields">
+    <ParamField body="text" type="string">
+      Query text. The server embeds it using `Qwen3-VL-Embedding-2B` before searching.
+    </ParamField>
+
+    <ParamField body="image" type="string">
+      Base64-encoded query image. Accepts either a raw base64 string or a data URL (`data:image/png;base64,...`). The data URL prefix is stripped automatically.
+    </ParamField>
+
+    <ParamField body="embedding" type="array of float">
+      Pre-computed query embedding. Must be L2-normalized. The server re-normalizes the vector before search. Dimension must match the index (check `/status` for `dimension`).
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="n_docs" type="integer" default="10">
+  Number of results to return per query.
+</ParamField>
+
+<ParamField body="nprobe" type="integer">
+  FAISS `nprobe` override for this request. Higher values increase recall at the cost of latency. Omit to use the index default (visible in `/status`).
+</ParamField>
+
+<ParamField body="min_tile_height" type="integer">
+  Filter out chunks shorter than this many pixels. Useful for excluding near-blank footer strips. When set, the server over-fetches internally to guarantee `n_docs` results.
+</ParamField>
+
+<ParamField body="instruction" type="string">
+  Override the default query embedding instruction. The default is `"Retrieve images or text relevant to the user's query."`.
+</ParamField>
+
+<ParamField body="include_images" type="boolean" default="false">
+  When `true`, each hit includes `image_base64` — a base64-encoded PNG of the chunk image. Increases response size substantially; use only when needed.
+</ParamField>
+
+<ParamField body="articles_only" type="boolean" default="false">
+  When `true`, Wikipedia meta and aggregator pages (Portal, Category, List of, disambiguation, etc.) are excluded from results. The server over-fetches internally so you still receive `n_docs` results from real articles.
+</ParamField>
+
+<ParamField body="department" type="string">
+  Restrict search to a single department. Departments correspond to top-level subdirectories in the source document tree and are set at index-build time. Use `/departments` to list available values. Returns `400` if the index was built without department metadata, or `404` if the department name is unknown.
+</ParamField>
+
+## Response
+
+The response is a `SearchResponse` object.
+
+<ResponseField name="results" type="array of QueryResult">
+  One `QueryResult` per query, in the same order as the input `queries` array.
+
+  <Expandable title="QueryResult fields">
+    <ResponseField name="hits" type="array of Hit">
+      Ranked list of matching chunks, up to `n_docs` entries.
+
+      <Expandable title="Hit fields">
+        <ResponseField name="score" type="float">
+          Cosine similarity score (inner product of L2-normalized vectors). Higher is more similar.
+        </ResponseField>
+
+        <ResponseField name="vector_id" type="integer or string">
+          Row index in the FAISS metadata arrays, or a UUID string for Qdrant backends. Use this with `POST /reconstruct` to retrieve the stored embedding.
+        </ResponseField>
+
+        <ResponseField name="article_id" type="integer">
+          Sequential document position index assigned during index build (matches the position in `articles.json`).
+        </ResponseField>
+
+        <ResponseField name="tile_index" type="integer">
+          Which 8192 px tile within the document (0-based).
+        </ResponseField>
+
+        <ResponseField name="chunk_index" type="integer">
+          Which 1024 px chunk within the tile (0-based).
+        </ResponseField>
+
+        <ResponseField name="y_offset" type="integer">
+          Y position (in pixels) of the chunk's top edge within the full page.
+        </ResponseField>
+
+        <ResponseField name="tile_height" type="integer">
+          Actual height of this chunk in pixels. The last chunk in a tile may be shorter than 1024 px.
+        </ResponseField>
+
+        <ResponseField name="path" type="string">
+          Relative tile file path (relative to the server's `tiles_dir`). Pass this to `GET /tile?path=...` for the legacy path-based tile endpoint.
+        </ResponseField>
+
+        <ResponseField name="url" type="string">
+          Source document URL or title for this article.
+        </ResponseField>
+
+        <ResponseField name="article_pages" type="string or null">
+          Available `(tile:chunk)` coordinate ranges for this article on disk, e.g. `"0:0-8,1:0-4"`. Lets you page through an article without probing nonexistent coordinates. `null` when tiles are rendered on demand.
+        </ResponseField>
+
+        <ResponseField name="image_base64" type="string or null">
+          Base64-encoded PNG of the chunk image. Only present when `include_images: true` was set in the request; `null` otherwise.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```bash Text query
+curl -X POST https://api.pixelrag.ai/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "queries": [{"text": "Nikola Tesla"}],
+    "n_docs": 3
+  }'
+```
+
+```bash Batch text queries
+curl -X POST https://api.pixelrag.ai/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "queries": [
+      {"text": "Nikola Tesla"},
+      {"text": "Marie Curie"}
+    ],
+    "n_docs": 5,
+    "articles_only": true
+  }'
+```
+
+```bash Image query
+curl -X POST https://api.pixelrag.ai/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "queries": [{"image": "'"$(base64 -i query.png)"'"}],
+    "n_docs": 5,
+    "include_images": true
+  }'
+```
+
+```bash Pre-computed embedding
+curl -X POST https://api.pixelrag.ai/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "queries": [{"embedding": [0.012, -0.034, 0.089, "..."]}],
+    "n_docs": 10
+  }'
+```
+
+</CodeGroup>
+
+**Example response:**
+
+```json
+{
+  "results": [
+    {
+      "hits": [
+        {
+          "score": 0.9421,
+          "vector_id": 18374621,
+          "article_id": 30492,
+          "tile_index": 0,
+          "chunk_index": 2,
+          "y_offset": 2048,
+          "tile_height": 1024,
+          "path": "30492.png.tiles/chunk_0000_02.png",
+          "url": "https://en.wikipedia.org/wiki/Nikola_Tesla",
+          "article_pages": "0:0-8,1:0-4",
+          "image_base64": null
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Mixing Query Types
+
+Each request must use exactly one query type across all queries. Pre-computed embeddings cannot be mixed with text or image fields in the same request body. If any query has a non-null `embedding` field, all queries must supply `embedding` and must not supply `text` or `image`.
+
+<Warning>
+  Mixing pre-computed embeddings with text or image queries in the same request returns `HTTP 400`. Send separate requests if you need results from both types.
+</Warning>

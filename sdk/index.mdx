@@ -1,0 +1,181 @@
+---
+title: "pixelrag_index: Pipeline Orchestration Python API"
+sidebarTitle: "pixelrag_index"
+description: "Python API and CLI reference for orchestrating the full PixelRAG pipeline from a pixelrag.yaml config using build() and load_config()."
+---
+
+`pixelrag_index` orchestrates the full pipeline (source → render → chunk → embed → index) from a `pixelrag.yaml` config. It is the highest-level entry point in the PixelRAG toolkit. The `pixelrag index build` CLI command and the `build()` Python function both call the same four-stage pipeline: render documents to tiles, chunk tiles into 1024 px strips, embed chunks with `Qwen3-VL-Embedding-2B`, and build a FAISS (or Qdrant) index. Install with `pip install 'pixelrag[index]'`.
+
+## build()
+
+```python
+from pixelrag_index.pipelines import build
+from pixelrag_index.config import load_config
+
+config = load_config("pixelrag.yaml")
+output_path = build(config, limit=100, force=False)
+```
+
+Runs the full four-stage pipeline and returns the path to the output directory.
+
+### Parameters
+
+<ParamField body="config" type="dict" required>
+  Configuration dictionary as returned by `load_config()`. Controls source, rendering, embedding, and index parameters.
+</ParamField>
+
+<ParamField body="limit" type="integer or None" default="None">
+  Process only the first `N` documents from the source. Useful for testing a config without running the full build. `None` (default) processes all documents.
+</ParamField>
+
+<ParamField body="force" type="boolean" default="False">
+  When `True`, delete any existing `tiles/` and `embeddings/` directories before starting. Useful for a clean rebuild when the source set has changed significantly. Without `--force`, the pipeline skips already-rendered tiles and reuses existing embeddings.
+</ParamField>
+
+### Returns
+
+`Path` — the output directory (same as `config["output"]`), containing `index.faiss`, `metadata.npz`, `summary.json`, and `articles.json`.
+
+### Stages
+
+1. **Render** — calls `pixelrag_render.render_urls` (for web/kiwix sources) or `render_pdf` (for PDF sources) to produce `tiles/` from each document.
+2. **Chunk** — runs `pixelrag_embed.chunk` to split 8192 px tiles into 1024 px strips and write `chunks.json` manifests.
+3. **Embed** — runs `pixelrag_embed.embed` (GPU) or `pixelrag_embed.embed_cpu` (CPU/MPS) to produce `.npz` embedding shards in `embeddings/`.
+4. **Index** — runs `pixelrag_embed.index build` to merge shards and build the FAISS index (or upload to Qdrant).
+
+### Example
+
+```python
+from pixelrag_index.pipelines import build
+from pixelrag_index.config import load_config
+
+# Load config and run the pipeline on the first 50 documents
+config = load_config("pixelrag.yaml")
+output = build(config, limit=50, force=False)
+print(f"Index written to: {output}")
+
+# Force a clean rebuild
+output = build(config, force=True)
+```
+
+## load_config()
+
+```python
+from pixelrag_index.config import load_config
+
+config = load_config()              # auto-discover pixelrag.yaml / pixelrag.yml
+config = load_config("my.yaml")     # explicit path
+```
+
+Load a `pixelrag.yaml` configuration file and merge it with the built-in defaults. Returns a plain `dict`.
+
+### Parameters
+
+<ParamField body="path" type="string or None" default="None">
+  Path to a YAML config file. When `None`, the function searches for `pixelrag.yaml` then `pixelrag.yml` in the current working directory. If neither is found, the built-in defaults are returned as-is.
+</ParamField>
+
+### Returns
+
+`dict` with the merged config. Built-in defaults are:
+
+```python
+{
+    "ingest": {"backend": "cdp", "quality": 85, "tile_height": 8192},
+    "embed":  {"model": "Qwen/Qwen3-VL-Embedding-2B", "device": "cuda"},
+    "output": "./index",
+}
+```
+
+Any keys present in the YAML file override the corresponding defaults.
+
+### Example pixelrag.yaml
+
+```yaml
+source:
+  type: local       # local | web | kiwix | pdf
+  path: ./my_docs
+
+embed:
+  model: Qwen/Qwen3-VL-Embedding-2B
+  device: auto      # cuda on Linux, mps on macOS, cpu as fallback
+
+output: ./my_index
+```
+
+## CLI Reference
+
+### pixelrag index build
+
+Run the full pipeline from a config file.
+
+```bash
+pixelrag index build [OPTIONS]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--config`, `-c` | auto-discover | Path to `pixelrag.yaml` |
+| `--source`, `-s` | from config | Source path (overrides `source.path` in config) |
+| `--source-type` | from config | Source type: `local`, `web`, `kiwix`, `pdf` |
+| `--output`, `-o` | from config | Output directory |
+| `--device` | from config | Embedding device: `auto`, `cpu`, `mps`, `cuda` |
+| `--limit`, `-n` | none | Maximum number of documents to process |
+| `--force`, `-f` | false | Delete existing tiles and embeddings for a clean rebuild |
+
+**Examples:**
+
+```bash
+# Build from config
+pixelrag index build
+
+# Limit to 100 documents for a test run
+pixelrag index build --limit 100
+
+# Force rebuild from scratch
+pixelrag index build --force
+
+# Override config path and output directory
+pixelrag index build --config ./configs/wiki.yaml --output ./wiki_index
+```
+
+### pixelrag monitor
+
+Monitor live pipeline progress. Shows per-stage status and throughput.
+
+```bash
+pixelrag monitor
+```
+
+<Note>
+  `pixelrag monitor` tracks progress by watching the output directory structure. Run it in a separate terminal while `pixelrag index build` is running.
+</Note>
+
+## End-to-End Example
+
+```python
+from pixelrag_index.pipelines import build
+from pixelrag_index.config import load_config
+
+# 1. Write a config
+import yaml
+from pathlib import Path
+
+config_path = Path("pixelrag.yaml")
+config_path.write_text(yaml.dump({
+    "source": {"type": "local", "path": "./docs"},
+    "embed": {"model": "Qwen/Qwen3-VL-Embedding-2B", "device": "auto"},
+    "output": "./my_index",
+}))
+
+# 2. Load config and build
+config = load_config(str(config_path))
+output = build(config)
+print(f"Done! Serve with: pixelrag serve --index-dir {output}")
+```
+
+After the build completes, serve the index:
+
+```bash
+pixelrag serve --index-dir ./my_index --port 30001
+```

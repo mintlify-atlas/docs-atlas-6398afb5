@@ -1,72 +1,99 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "name": "PixelRAG",
+  "theme": "luma",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#ac142c",
+    "light": "#ac5c5c",
+    "dark": "#aca393"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
+  "favicon": "https://media.brand.dev/80facdb5-6228-4f84-8f1a-d6042c48651f.png",
   "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "light": "https://media.brand.dev/06328490-0def-46bb-b1c6-fbb8a1a64ae6.svg",
+    "dark": "https://media.brand.dev/06328490-0def-46bb-b1c6-fbb8a1a64ae6.svg"
   },
   "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
     "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "type": "github",
+      "href": "https://github.com/StarTrail-org/PixelRAG"
     }
-  },
-  "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
-    ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "github": "https://github.com/StarTrail-org/PixelRAG"
     }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/how-it-works",
+              "concepts/pipeline-overview",
+              "concepts/visual-embeddings"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/render-documents",
+              "guides/build-index",
+              "guides/serve-search",
+              "guides/qdrant-backend",
+              "guides/claude-plugin",
+              "guides/training"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/pixelrag-yaml",
+              "configuration/environment-variables"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "REST API",
+            "pages": [
+              "api/overview",
+              "api/search",
+              "api/status",
+              "api/tiles",
+              "api/departments"
+            ]
+          },
+          {
+            "group": "Python SDK",
+            "pages": [
+              "sdk/render",
+              "sdk/embed",
+              "sdk/index"
+            ]
+          },
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "cli/pixelshot",
+              "cli/pixelrag"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

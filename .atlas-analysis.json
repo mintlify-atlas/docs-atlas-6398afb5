@@ -1,0 +1,110 @@
+{
+  "projectType": "ai-ml",
+  "projectName": "PixelRAG",
+  "projectDescription": "PixelRAG is a visual retrieval-augmented generation system that renders documents as screenshot tiles and retrieves over the images directly using a fine-tuned Qwen3-VL embedding model, keeping visual structure (tables, charts, layouts) intact that text-based RAG discards.",
+  "theme": "luma",
+  "primaryColor": "#ac142c",
+  "lightColor": "#ac5c5c",
+  "darkColor": "#aca393",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/how-it-works",
+              "concepts/pipeline-overview",
+              "concepts/visual-embeddings"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/render-documents",
+              "guides/build-index",
+              "guides/serve-search",
+              "guides/qdrant-backend",
+              "guides/claude-plugin",
+              "guides/training"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/pixelrag-yaml",
+              "configuration/environment-variables"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "REST API",
+            "pages": [
+              "api/overview",
+              "api/search",
+              "api/status",
+              "api/tiles",
+              "api/departments"
+            ]
+          },
+          {
+            "group": "Python SDK",
+            "pages": [
+              "sdk/render",
+              "sdk/embed",
+              "sdk/index"
+            ]
+          },
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "cli/pixelshot",
+              "cli/pixelrag"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Render web pages and PDFs to tiled JPEG screenshots using headless Chromium (CDP) or Playwright",
+    "Visual embedding with Qwen3-VL-Embedding-2B, LoRA fine-tuned on screenshot data",
+    "FAISS-based vector index with optional Qdrant backend for scalable search",
+    "End-to-end orchestration via pixelrag.yaml (source → render → chunk → embed → index)",
+    "FastAPI search server with text and image query support, batch search, department filters",
+    "Hosted Wikipedia index (8.28M pages) accessible at api.pixelrag.ai without setup",
+    "Claude Code plugin (pixelbrowse skill) giving Claude visual page reading via pixelshot",
+    "Multi-GPU embedding pipeline, distributed index building, and Qdrant quantization support"
+  ],
+  "publicApiSurface": [
+    "POST /search — text/image/embedding batch search with n_docs, nprobe, department filters",
+    "GET /status — index stats (vector count, dimension, nlist, nprobe, model, index sizes)",
+    "GET /health — liveness probe",
+    "GET /departments — list departments with doc counts",
+    "GET /tile/{article_id}/{tile_index}/{chunk_index} — serve tile image by ID",
+    "POST /reconstruct — reconstruct stored embeddings by vector_id",
+    "pixelshot CLI — render URL/PDF/HTML/image to tiled JPEGs",
+    "pixelrag chunk — pre-chunk tile images into 1024px strips",
+    "pixelrag embed — embed tile shards with Qwen3-VL (multi-GPU)",
+    "pixelrag build-index — merge embeddings into FAISS/Qdrant index",
+    "pixelrag index — orchestrate full source→render→embed→index pipeline",
+    "pixelrag serve — start FastAPI search server",
+    "pixelrag monitor — monitor pipeline progress",
+    "render_url(url, output_dir, ...) — Python API to render a single URL",
+    "render_urls(urls, output_dir, ...) — Python API to render multiple URLs",
+    "render_pdf(path, output_dir, ...) — Python API to render a PDF"
+  ]
+}

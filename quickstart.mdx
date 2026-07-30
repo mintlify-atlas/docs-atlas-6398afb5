@@ -1,47 +1,173 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with PixelRAG in Under 5 Minutes"
+sidebarTitle: "Quickstart"
+description: "Query PixelRAG's hosted 8.28M-page Wikipedia index instantly, or build and search a local visual index from your own documents in minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+PixelRAG offers two paths to visual retrieval. The hosted track lets you search a pre-built index of 8.28M Wikipedia pages at `api.pixelrag.ai` with a single `curl` command — no installation, no API key. The local track walks you through installing the pipeline, writing a config file, and building a searchable FAISS index from your own PDFs or web pages. Pick the track that fits your goal.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+<Note>
+  Prefer to follow along in a notebook? Open the interactive demo in Colab — it renders a page, searches the hosted index, and displays the screenshot tiles inline.
 
-## Prerequisites
+  [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/StarTrail-org/PixelRAG/blob/main/demos/quickstart.ipynb)
+</Note>
 
-Before you begin, you must have:
+## Choose your path
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+<Tabs>
+  <Tab title="Hosted API">
+    The hosted endpoint at `api.pixelrag.ai` serves a pre-built visual index of all 8.28M English Wikipedia pages. No setup, no API key, and no GPU required — just send a POST request.
 
-## Get started
+    <Steps>
+      <Step title="Send a search query">
+        Submit one or more natural-language queries. The `n_docs` parameter controls how many results are returned per query.
 
-<Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+        ```bash
+        curl -X POST https://api.pixelrag.ai/search \
+          -H "Content-Type: application/json" \
+          -d '{"queries": [{"text": "What is the capital of France?"}], "n_docs": 5}'
+        ```
+      </Step>
+      <Step title="Read the response">
+        The API returns a list of result sets — one per query — each containing ranked hits with a similarity score and the source Wikipedia URL.
 
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+        ```json
+        {
+          "results": [
+            {
+              "query": "What is the capital of France?",
+              "hits": [
+                {
+                  "score": 0.921,
+                  "url": "https://en.wikipedia.org/wiki/Paris",
+                  "tile": "https://api.pixelrag.ai/tiles/paris_tile_0.jpg"
+                },
+                {
+                  "score": 0.887,
+                  "url": "https://en.wikipedia.org/wiki/France",
+                  "tile": "https://api.pixelrag.ai/tiles/france_tile_2.jpg"
+                }
+              ]
+            }
+          ]
+        }
+        ```
+      </Step>
+    </Steps>
 
-    ```bash
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+    <Tip>
+      The API also accepts an image as the query for visual search — useful when you have a screenshot or diagram and want to find similar pages. See the [API reference](https://pixelrag.ai/docs#search) for details.
+    </Tip>
+  </Tab>
+  <Tab title="Local Index">
+    Build and serve a visual index from your own documents. The `pixelrag[index]` extra installs everything needed: the renderer, the embedding model, and the FAISS index builder.
 
-    ```bash
-    your-cli start
-    ```
-  </Step>
-</Steps>
+    <Steps>
+      <Step title="Install the package">
+        ```bash
+        pip install 'pixelrag[index]'
+        ```
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+        This pulls in the core renderer, `torch`, `transformers`, `faiss-cpu`, and the markdown parsing utilities used by the pipeline orchestrator.
+      </Step>
+      <Step title="Create a config file">
+        Create `pixelrag.yaml` in your working directory. Set `source.path` to a local directory of files or a single PDF. `device: auto` picks CUDA on Linux, MPS on macOS, and CPU as a fallback.
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+        ```yaml
+        source:
+          type: local
+          path: ./my_docs
+
+        embed:
+          model: Qwen/Qwen3-VL-Embedding-2B
+          device: auto          # cuda on Linux, mps on macOS, cpu as fallback
+
+        output: ./my_index
+        ```
+      </Step>
+      <Step title="Build the index">
+        The `index build` command orchestrates all stages — render, chunk, embed, and build-index — end-to-end.
+
+        ```bash
+        pixelrag index build
+        ```
+
+        Index build time depends on document count and hardware. Expect roughly 3 minutes for a short PDF on Apple M-series and under 1 minute on a GPU.
+      </Step>
+      <Step title="Start the search server">
+        ```bash
+        pixelrag serve --index-dir ./my_index --port 30001
+        ```
+
+        The server starts a FastAPI application backed by the FAISS index you just built.
+      </Step>
+      <Step title="Query your index">
+        Once the server is running, search it the same way you would the hosted API — just point at `localhost`:
+
+        ```bash
+        curl -X POST http://localhost:30001/search \
+          -H "Content-Type: application/json" \
+          -d '{"queries": [{"text": "overview diagram of the system"}], "n_docs": 3}'
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Render pages from Python
+
+The `pixelrag_render` package exposes a simple Python API for rendering URLs and PDFs to screenshot tiles. `render_url` returns a list of `Path` objects pointing to the created tile directories.
+
+```python
+from pixelrag_render import render_url
+
+# Render a single URL to JPEG tiles in ./tiles/
+tile_dirs = render_url("https://en.wikipedia.org/wiki/Python", "./tiles")
+
+# Each element is a Path to a directory of tile images for that page
+for tile_dir in tile_dirs:
+    print(tile_dir)
+```
+
+You can tune the rendering with keyword arguments that match the CLI flags:
+
+```python
+from pixelrag_render import render_url
+
+tile_dirs = render_url(
+    "https://en.wikipedia.org/wiki/Python",
+    "./tiles",
+    backend="cdp",          # "cdp" (default, fastest) or "playwright"
+    tile_height=8192,        # maximum tile height in pixels
+    quality=85,              # JPEG quality 1–100
+    viewport_width=875,      # browser viewport width in pixels
+    workers=1,               # number of parallel browser processes
+)
+```
+
+To render multiple URLs in one call, use `render_urls` instead:
+
+```python
+from pixelrag_render import render_urls
+
+urls = [
+    "https://en.wikipedia.org/wiki/Python",
+    "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+]
+
+tile_dirs = render_urls(urls, "./tiles", workers=4)
+```
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Render documents" icon="camera" href="/guides/render-documents">
+    Learn all the options for rendering URLs, PDFs, and local files with `pixelshot` and `pixelrag_render`.
+  </Card>
+  <Card title="Build an index" icon="database" href="/guides/build-index">
+    Configure FAISS and Qdrant backends, tune embedding settings, and run multi-GPU index builds.
+  </Card>
+  <Card title="Search API reference" icon="code" href="/api/search">
+    Full reference for the `/search` endpoint, query formats, response schema, and image-query visual search.
+  </Card>
+</CardGroup>

@@ -1,0 +1,222 @@
+---
+title: "pixelrag_embed: Chunking and Embedding Python API"
+sidebarTitle: "pixelrag_embed"
+description: "CLI reference for pixelrag_embed — the chunking, GPU embedding, and FAISS/Qdrant index-building stages of the PixelRAG pipeline."
+---
+
+`pixelrag_embed` provides the chunking, embedding, and index-building stages of the PixelRAG pipeline. Each stage can be run independently or together via the `pixelrag index build` orchestrator. Install it with `pip install 'pixelrag[embed]'`.
+
+The three CLI entry points correspond to the three stages:
+
+| Command | Stage | Input → Output |
+|---------|-------|----------------|
+| `pixelrag chunk` | Split tiles into 1024 px chunks | `tiles/` → `tiles/*/chunks.json` |
+| `pixelrag embed` | Embed chunks with Qwen3-VL | `tiles/` → `embeddings/*.npz` |
+| `pixelrag build-index` | Build FAISS or Qdrant index | `embeddings/` → `index/` |
+
+## pixelrag chunk
+
+Split 8192 px tile images into 1024 px chunk strips and write `chunks.json` manifests alongside the tile files. The chunking stage must run before embedding.
+
+```bash
+pixelrag chunk --tiles-dir ./tiles
+```
+
+### Options
+
+<ParamField body="--tiles-dir" type="string" required>
+  Directory of tile subdirectories (contains `shard_*` subdirectories or directly `*.png.tiles` directories). Mutually exclusive with `--shard-dir`.
+</ParamField>
+
+<ParamField body="--shard-dir" type="string">
+  Process a single shard directory instead of all shards under `--tiles-dir`. Mutually exclusive with `--tiles-dir`.
+</ParamField>
+
+<ParamField body="--workers" type="integer" default="96">
+  Number of parallel processes for shard-level parallelism.
+</ParamField>
+
+<ParamField body="--force" type="boolean">
+  Rechunk even if `chunks.json` already exists. The stage compares tile MD5 hashes and skips articles whose tiles have not changed.
+</ParamField>
+
+<ParamField body="--dry-run" type="boolean">
+  Count chunks that would be written without writing any files.
+</ParamField>
+
+### Examples
+
+```bash
+# Chunk all shards under ./tiles using 16 workers
+pixelrag chunk --tiles-dir ./tiles --workers 16
+
+# Force rechunk a single shard
+pixelrag chunk --shard-dir ./tiles/shard_042 --force
+
+# Dry run to count chunks
+pixelrag chunk --tiles-dir ./tiles --dry-run
+```
+
+## pixelrag embed
+
+Embed chunk images using `Qwen3-VL-Embedding-2B` and write `.npz` shard files. Supports multi-GPU parallelism via the `sglang` backend (default) or the `direct` GPU backend.
+
+```bash
+pixelrag embed \
+  --shard-dir ./tiles/shard_042 \
+  --output-dir ./embeddings/shard_042 \
+  --gpu-ids 0,1
+```
+
+### Options
+
+<ParamField body="--shard-dir" type="string" required>
+  Input shard directory to embed (e.g. `tiles/shard_042`).
+</ParamField>
+
+<ParamField body="--output-dir" type="string" required>
+  Directory to write the output `.npz` shard file.
+</ParamField>
+
+<ParamField body="--gpu-ids" type="string" default="all">
+  Comma-separated GPU IDs to use, or `"all"` to use every visible GPU. Examples: `"0"`, `"0,1,2,3"`, `"all"`.
+</ParamField>
+
+<ParamField body="--batch-size" type="integer" default="128">
+  Number of chunk images per embedding call.
+</ParamField>
+
+<ParamField body="--backend" type="string" default="sglang">
+  Embedding backend. Options: `"sglang"` (recommended for GPU, highest throughput), `"vllm"`, or `"direct_gpu"` (direct transformers inference, same alignment as the serve API).
+</ParamField>
+
+<ParamField body="--mode" type="string" default="chunks">
+  Embedding unit: `"chunks"` (default, 1024 px strips) or `"tiles"` (full 8192 px tiles). The `chunks` mode is strongly recommended — it reduces visual token count approximately 8×.
+</ParamField>
+
+<ParamField body="--model" type="string" default="Qwen/Qwen3-VL-Embedding-2B">
+  HuggingFace model name or local path.
+</ParamField>
+
+### Examples
+
+```bash
+# Single GPU
+pixelrag embed \
+  --shard-dir ./tiles/shard_042 \
+  --output-dir ./embeddings \
+  --gpu-ids 0
+
+# Multi-GPU with explicit batch size
+pixelrag embed \
+  --shard-dir ./tiles/shard_042 \
+  --output-dir ./embeddings \
+  --gpu-ids 0,1,2,3 \
+  --batch-size 256 \
+  --backend sglang
+
+# Resume from checkpoint
+pixelrag embed \
+  --shard-dir ./tiles/shard_042 \
+  --output-dir ./embeddings \
+  --gpu-ids 0 \
+  --resume
+```
+
+### NPZ Shard Schema
+
+Each `.npz` output file contains the following arrays:
+
+| Array | dtype | Shape | Description |
+|-------|-------|-------|-------------|
+| `embeddings` | `float16` | `[N, D]` | L2-normalized embedding vectors |
+| `article_ids` | `int64` | `[N]` | Document position index |
+| `tile_indices` | `int32` | `[N]` | Which 8192 px tile (0-based) |
+| `chunk_indices` | `int32` | `[N]` | Which 1024 px strip within tile (0-based) |
+| `y_offsets` | `int32` | `[N]` | Y position of chunk top edge in page (px) |
+| `tile_heights` | `int32` | `[N]` | Actual chunk height in pixels |
+| `image_hashes` | `S32` | `[N]` | MD5 hex digest of source chunk PNG |
+
+Rows are lexicographically sorted by `(article_id, tile_index, chunk_index)`.
+
+## pixelrag build-index
+
+Merge all shard `.npz` files, deduplicate, and build a FAISS IVF index (default) or upload to a Qdrant collection.
+
+```bash
+pixelrag build-index \
+  --embeddings-dir ./embeddings \
+  --output-dir ./index
+```
+
+### Options
+
+<ParamField body="--embeddings-dir" type="string" default="./data/embeddings">
+  Directory containing `shard_*.npz` files written by `pixelrag embed`.
+</ParamField>
+
+<ParamField body="--output-dir" type="string" default="./output/search_index">
+  Directory to write `index.faiss`, `metadata.npz`, and `summary.json`.
+</ParamField>
+
+<ParamField body="--nlist" type="integer" default="4096">
+  Number of IVF clusters. The default of 4096 is suitable for approximately 30 million vectors. `pixelrag index build` auto-adjusts this based on the actual vector count.
+</ParamField>
+
+<ParamField body="--nprobe" type="integer" default="128">
+  Default search `nprobe` stored in the index and returned by `/status`.
+</ParamField>
+
+<ParamField body="--backend" type="string" default="faiss">
+  Index backend: `"faiss"` (default) or `"qdrant"`.
+</ParamField>
+
+<ParamField body="--qdrant-url" type="string">
+  Qdrant server or Qdrant Cloud URL. Required when `--backend qdrant`.
+</ParamField>
+
+<ParamField body="--collection" type="string" default="pixelrag">
+  Qdrant collection name.
+</ParamField>
+
+<ParamField body="--append" type="boolean">
+  Upsert into an existing Qdrant collection instead of failing.
+</ParamField>
+
+<ParamField body="--recreate" type="boolean">
+  Delete and recreate an existing Qdrant collection before uploading.
+</ParamField>
+
+### Examples
+
+```bash
+# Build FAISS index (default)
+pixelrag build-index \
+  --embeddings-dir ./embeddings \
+  --output-dir ./index
+
+# Build with custom nlist and nprobe
+pixelrag build-index \
+  --embeddings-dir ./embeddings \
+  --output-dir ./index \
+  --nlist 8192 \
+  --nprobe 256
+
+# Build Qdrant index
+pixelrag build-index \
+  --embeddings-dir ./embeddings \
+  --output-dir ./index \
+  --backend qdrant \
+  --qdrant-url https://my-cluster.qdrant.io \
+  --collection pixelrag \
+  --recreate
+```
+
+The FAISS backend writes three files to `--output-dir`:
+
+```
+index/
+├── index.faiss      # FAISS IVFFlat index
+├── metadata.npz     # article_ids, tile_indices, chunk_indices, y_offsets, tile_heights
+└── summary.json     # backend, total_vectors, dimension, nlist, nprobe, metric
+```

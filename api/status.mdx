@@ -1,0 +1,90 @@
+---
+title: "GET /status — Index and Server Statistics"
+sidebarTitle: "GET /status"
+description: "Retrieve live statistics about the loaded PixelRAG index: vector count, FAISS parameters, model name, file sizes, and build timestamp."
+---
+
+The `/status` endpoint returns a snapshot of the server's current state, including the total number of indexed vectors, the embedding dimension, FAISS index parameters, the model name, and the sizes and build time of the index files on disk. Use it to verify that a server is pointing at the expected index and to retrieve the default `nprobe` value for search planning.
+
+**Method:** `GET`  
+**Path:** `/status`  
+**Request body:** none
+
+## Response
+
+<ResponseField name="total_vectors" type="integer">
+  Total number of embedding vectors in the loaded index.
+</ResponseField>
+
+<ResponseField name="dimension" type="integer">
+  Embedding dimensionality. All query embeddings passed to `/search` must match this dimension.
+</ResponseField>
+
+<ResponseField name="nlist" type="integer">
+  Number of IVF clusters in the FAISS index. Larger values improve search speed on very large indexes.
+</ResponseField>
+
+<ResponseField name="nprobe" type="integer">
+  Default number of IVF cells visited per query. Can be overridden per request via the `nprobe` field in `/search`.
+</ResponseField>
+
+<ResponseField name="model" type="string">
+  HuggingFace model name or local path used by the server to embed queries (e.g. `Qwen/Qwen3-VL-Embedding-2B`).
+</ResponseField>
+
+<ResponseField name="index_dir" type="string">
+  Filesystem path to the directory containing `index.faiss`, `metadata.npz`, and `summary.json`.
+</ResponseField>
+
+<ResponseField name="tiles_dir" type="string">
+  Filesystem path to the directory containing rendered tile images. May be empty when on-demand rendering is enabled.
+</ResponseField>
+
+<ResponseField name="index_built_at" type="string">
+  ISO 8601 timestamp (UTC) of when the index file was last modified.
+</ResponseField>
+
+<ResponseField name="index_size_bytes" type="integer">
+  Size of `index.faiss` in bytes.
+</ResponseField>
+
+<ResponseField name="metadata_size_bytes" type="integer">
+  Size of `metadata.npz` in bytes.
+</ResponseField>
+
+## Example
+
+```bash
+curl https://api.pixelrag.ai/status
+```
+
+```json
+{
+  "total_vectors": 82800000,
+  "dimension": 2048,
+  "nlist": 4096,
+  "nprobe": 128,
+  "model": "Qwen/Qwen3-VL-Embedding-2B",
+  "index_dir": "./index/search_index_normed_v2",
+  "tiles_dir": "./tiles",
+  "index_built_at": "2025-04-10T08:32:11+00:00",
+  "index_size_bytes": 676458192896,
+  "metadata_size_bytes": 2642903040
+}
+```
+
+## Health Check
+
+For a lightweight liveness probe — such as a load balancer health check — use `GET /health` instead of `/status`. It returns immediately without reading any index state:
+
+```bash
+curl https://api.pixelrag.ai/health
+```
+
+```json
+{"status": "ok"}
+```
+
+<Tip>
+  Use `/health` for automated uptime monitoring and `/status` for human-readable diagnostics. The `/health` endpoint never blocks on index I/O and is always fast.
+</Tip>

@@ -1,0 +1,83 @@
+---
+title: "GET /departments — List Available Search Departments"
+sidebarTitle: "GET /departments"
+description: "List department names and document counts for the /search department filter. Departments map to top-level subdirectories in the source document tree."
+---
+
+The `/departments` endpoint lists the departments available for use with the `department` filter in `/search` requests. Departments map to top-level subdirectories in the source document tree and are recorded in the index at build time by `pixelrag index build`. When you pass `department` to `/search`, the server pre-filters the FAISS index to only score vectors belonging to that department — this is a true pre-filter, not post-filtering, so you are guaranteed up to `n_docs` results when the department has enough tiles.
+
+**Method:** `GET`  
+**Path:** `/departments`  
+**Request body:** none
+
+## Response
+
+```json
+{
+  "departments": [
+    {"name": "engineering", "n_documents": 1234},
+    {"name": "finance", "n_documents": 567},
+    {"name": "hr", "n_documents": 89}
+  ]
+}
+```
+
+Each entry in `departments` has:
+
+<ResponseField name="name" type="string">
+  Department identifier string. Pass this value as `department` in a `/search` request.
+</ResponseField>
+
+<ResponseField name="n_documents" type="integer">
+  Number of source documents (articles) belonging to this department.
+</ResponseField>
+
+The list is sorted alphabetically by `name`.
+
+## Error Conditions
+
+Returns `HTTP 400` if the loaded index was built without department metadata. This happens when the source documents were not organized in a directory-per-department layout, or when the index was built with an older version of `pixelrag index build` that did not record department information.
+
+```json
+{
+  "detail": "Index was built without department metadata; rebuild with `pixelrag index build` from a directory-per-department source."
+}
+```
+
+<Note>
+  Department metadata requires a local source with a directory-per-department layout. Web (`kiwix`, `web`) and flat local sources have no department structure. See `pixelrag index build` for details on the expected directory layout.
+</Note>
+
+## Using the Department Filter in Search
+
+Once you have a department name from `/departments`, pass it to `/search` as the `department` field:
+
+```bash
+curl -X POST http://localhost:30001/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "queries": [{"text": "Q3 revenue"}],
+    "n_docs": 5,
+    "department": "finance"
+  }'
+```
+
+Combining the two endpoints in a workflow:
+
+```bash
+# 1. List available departments
+curl http://localhost:30001/departments
+
+# 2. Search within a specific department
+curl -X POST http://localhost:30001/search \
+  -H "Content-Type: application/json" \
+  -d '{
+    "queries": [{"text": "quarterly earnings chart"}],
+    "n_docs": 10,
+    "department": "finance"
+  }'
+```
+
+<Tip>
+  The department filter runs inside FAISS as an `IDSelector` pre-filter rather than post-filtering the full result set. This means search latency scales with the department's tile count, not the full index size.
+</Tip>
