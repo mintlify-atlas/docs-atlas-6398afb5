@@ -4,10 +4,11 @@ sidebarTitle: "pixelrag_render"
 description: "Python API reference for pixelrag_render — render web pages, URLs, and PDF files to tiled JPEG images ready for visual embedding and search."
 ---
 
-`pixelrag_render` exposes three functions for rendering documents to tiled JPEG images from Python. All three are available as top-level imports from `pixelrag_render`. Under the hood they call browser-based (CDP) or PDF rendering backends and write a structured tile directory for each document, which the embedding and indexing stages then consume.
+`pixelrag_render` exposes functions for rendering documents to tiled JPEG images from Python. Three functions — `render_url`, `render_pdf`, and `render_file` — are available as top-level imports from `pixelrag_render`. The batch variant `render_urls` is available from the inner module `pixelrag_render.render`. Under the hood they call browser-based (CDP) or PDF rendering backends and write a structured tile directory for each document, which the embedding and indexing stages then consume.
 
 ```python
 from pixelrag_render import render_url, render_pdf, render_file
+from pixelrag_render.render import render_urls  # batch variant; not re-exported from the top-level package
 ```
 
 ## render_url
@@ -39,7 +40,7 @@ Render a single URL to tiled JPEG images. Internally delegates to `render_urls` 
 </ParamField>
 
 <ParamField body="backend" type="string" default="cdp">
-  Rendering backend. `"cdp"` (default, fastest) uses Chrome DevTools Protocol. The `"playwright"` alias is accepted for backwards compatibility but routes through the same CDP implementation.
+  Rendering backend. `"cdp"` (default, fastest) uses Chrome DevTools Protocol. `"websocket"` is accepted as a back-compat alias for `"cdp"`. Any other value raises `ValueError`.
 </ParamField>
 
 <ParamField body="tile_height" type="integer" default="8192">
@@ -147,7 +148,7 @@ Render a list of URLs to tiled JPEG images in parallel.
 ### Example
 
 ```python
-from pixelrag_render import render_url
+from pixelrag_render.render import render_urls
 
 urls = [
     "https://en.wikipedia.org/wiki/Nikola_Tesla",
@@ -156,9 +157,6 @@ urls = [
 ]
 
 # Render with sequential numeric stems so article_id == position
-tile_dirs = render_url.__module__ and None  # illustrative only
-from pixelrag_render.render import render_urls
-
 tile_dirs = render_urls(
     urls,
     output_dir="./tiles",

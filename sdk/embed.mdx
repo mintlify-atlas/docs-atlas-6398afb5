@@ -40,6 +40,10 @@ pixelrag chunk --tiles-dir ./tiles
   Rechunk even if `chunks.json` already exists. The stage compares tile MD5 hashes and skips articles whose tiles have not changed.
 </ParamField>
 
+<ParamField body="--delete-tiles" type="boolean">
+  Delete the original `tile_*.png` source images from each shard after chunking. Chunk files (`chunk_*.png`) that are used directly as chunks are preserved. Useful for reclaiming disk space once chunking is complete.
+</ParamField>
+
 <ParamField body="--dry-run" type="boolean">
   Count chunks that would be written without writing any files.
 </ParamField>
@@ -87,7 +91,7 @@ pixelrag embed \
 </ParamField>
 
 <ParamField body="--backend" type="string" default="sglang">
-  Embedding backend. Options: `"sglang"` (recommended for GPU, highest throughput), `"vllm"`, or `"direct_gpu"` (direct transformers inference, same alignment as the serve API).
+  Embedding backend. Options: `"sglang"` (recommended for GPU, highest throughput), `"vllm"`, or `"direct_gpu"` (direct HuggingFace transformers inference; produces embeddings identical to those used by `pixelrag serve`).
 </ParamField>
 
 <ParamField body="--mode" type="string" default="chunks">
@@ -135,7 +139,11 @@ Each `.npz` output file contains the following arrays:
 | `chunk_indices` | `int32` | `[N]` | Which 1024 px strip within tile (0-based) |
 | `y_offsets` | `int32` | `[N]` | Y position of chunk top edge in page (px) |
 | `tile_heights` | `int32` | `[N]` | Actual chunk height in pixels |
+| `page_heights` | `int32` | `[N]` | Full page height in pixels |
+| `viewport_widths` | `int32` | `[N]` | Page render width in pixels (capped at 875) |
 | `image_hashes` | `S32` | `[N]` | MD5 hex digest of source chunk PNG |
+| `tile_paths` | `S512` | `[N]` | Absolute path to the chunk PNG file |
+| `shard_id` | `int32` | scalar | Shard number (derived from the shard directory name) |
 
 Rows are lexicographically sorted by `(article_id, tile_index, chunk_index)`.
 

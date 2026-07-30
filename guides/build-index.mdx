@@ -1,5 +1,5 @@
 ---
-title: "Build a Visual Search Index from Your Documents"
+title: "Build a Visual Search Index from Your Own Documents"
 sidebarTitle: "Build an Index"
 description: "Run the full PixelRAG pipeline — render, chunk, embed, and build a searchable FAISS or Qdrant index — from a single pixelrag.yaml configuration file."
 ---
@@ -123,7 +123,7 @@ ingest:
 
 embed:
   model: Qwen/Qwen3-VL-Embedding-2B
-  device: auto         # auto | cuda | mps | cpu
+  device: cuda         # cuda (default) | auto | mps | cpu
 
 index:
   backend: faiss       # faiss (default) | qdrant
@@ -134,15 +134,16 @@ index:
 output: ./my_index
 ```
 
-The `embed.device: auto` setting detects CUDA first, then MPS (Apple Silicon), then falls back
-to CPU. You can pin a device explicitly for reproducible builds in CI.
+The built-in default for `embed.device` is `"cuda"`. Set `device: auto` to let PixelRAG detect
+the best available device automatically — CUDA on Linux, MPS on Apple Silicon, CPU as the
+universal fallback. You can also pin `mps` or `cpu` explicitly for reproducible builds in CI.
 
 ## Department-based filtering
 
 When you organise documents into subdirectories under your source `path`, PixelRAG reads the
 first subdirectory name as a **department** label and stores it in `articles.json`:
 
-```
+```text
 my_docs/
 ├── engineering/
 │   ├── api-spec.pdf

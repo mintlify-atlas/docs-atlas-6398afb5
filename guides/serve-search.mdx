@@ -1,5 +1,5 @@
 ---
-title: "Serve and Query a PixelRAG Search Index"
+title: "Start and Query the PixelRAG FastAPI Search Server"
 sidebarTitle: "Serve & Search"
 description: "Start the PixelRAG FastAPI search server, send text and image queries against a FAISS or Qdrant index, and understand the response structure."
 ---
@@ -32,9 +32,16 @@ model and index finish loading.
 | `--model` | `Qwen/Qwen3-VL-Embedding-2B` | Embedding model for query encoding |
 | `--device` | `cpu` | Inference device: `cpu` or `cuda` |
 | `--peft-adapter` | — | Path to a LoRA adapter directory (merged into the model at load time) |
+| `--backend` | _(from summary.json)_ | Vector backend: `faiss` or `qdrant` (default: read from index `summary.json`, else `faiss`) |
+| `--qdrant-url` | — | Qdrant server or Cloud URL (required when backend is `qdrant`) |
+| `--qdrant-api-key` | `$QDRANT_API_KEY` | API key for Qdrant Cloud |
+| `--qdrant-client-config` | — | Path to a JSON file of `QdrantClient` constructor arguments |
+| `--collection` | _(from summary.json)_ | Qdrant collection name (default: from `summary.json`, else `pixelrag`) |
 | `--host` | `0.0.0.0` | Bind address |
 | `--port` | `30001` | Bind port |
 | `--render-on-demand` | off | Render tile images from a Kiwix ZIM on the fly — no materialized tiles directory required |
+| `--kiwix-url` | `http://localhost:30900` | Base URL of a running kiwix-serve (for `--render-on-demand`) |
+| `--zim-book` | _(auto-derived)_ | Kiwix book ID for `/content/{book}/`; auto-derived from `--kiwix-url` if omitted |
 
 **Environment variables:**
 
@@ -130,6 +137,8 @@ Each result holds a `hits` list:
 | `tile_height` | Pixel height of this chunk |
 | `path` | Relative path to the tile image file |
 | `url` | Source URL or file path of the document |
+| `article_pages` | Tile/chunk coordinates that exist on disk for this article (e.g. `"0:0-8,1:0-4"`), or `null` for on-demand indexes |
+| `image_base64` | Base64-encoded tile image, present only when `include_images: true` |
 
 ## Search options
 

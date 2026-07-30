@@ -36,13 +36,21 @@ The list is sorted alphabetically by `name`.
 
 ## Error Conditions
 
-Returns `HTTP 400` if the loaded index was built without department metadata. This happens when the source documents were not organized in a directory-per-department layout, or when the index was built with an older version of `pixelrag index build` that did not record department information.
+`GET /departments` always returns `HTTP 200`. When the index was built without department metadata, the response contains an empty `departments` list rather than an error:
+
+```json
+{"departments": []}
+```
+
+The `HTTP 400` error occurs on `POST /search` when a `department` filter is specified but the loaded index has no department metadata:
 
 ```json
 {
   "detail": "Index was built without department metadata; rebuild with `pixelrag index build` from a directory-per-department source."
 }
 ```
+
+A `404` is returned by `/search` when the requested `department` name is not found in the index.
 
 <Note>
   Department metadata requires a local source with a directory-per-department layout. Web (`kiwix`, `web`) and flat local sources have no department structure. See `pixelrag index build` for details on the expected directory layout.

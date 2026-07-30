@@ -103,7 +103,11 @@ The embed stage runs each chunk image through `Qwen/Qwen3-VL-Embedding-2B` to pr
 | `chunk_indices` | int32 | `[N]` | Which 1024px strip within the tile |
 | `y_offsets` | int32 | `[N]` | Y position of chunk top edge in page (px) |
 | `tile_heights` | int32 | `[N]` | Actual chunk height (last chunk may be &lt;1024px) |
-| `image_hashes` | S32 | `[N]` | MD5 of source PNG (for deduplication) |
+| `page_heights` | int32 | `[N]` | Full page height in pixels |
+| `viewport_widths` | int32 | `[N]` | Page render width in pixels (capped at 875) |
+| `image_hashes` | S32 | `[N]` | MD5 of source PNG (for deduplication and patching) |
+| `tile_paths` | S512 | `[N]` | Absolute path to the chunk PNG file |
+| `shard_id` | int32 | scalar | Shard number |
 
 ```bash
 # Single GPU

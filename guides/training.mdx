@@ -1,5 +1,5 @@
 ---
-title: "Fine-Tune Qwen3-VL Embeddings for Visual Retrieval"
+title: "Fine-Tune Qwen3-VL-Embedding-2B for Visual Retrieval"
 sidebarTitle: "Training"
 description: "LoRA fine-tune Qwen3-VL-Embedding-2B on Wikipedia screenshot data. Pre-trained adapters are available — retrain only if you need to adapt to new data."
 ---
@@ -80,7 +80,7 @@ The Python environment is a **separate `uv` project** in `train/` with strictly 
     ```
 
     <Note>
-      The `train/` environment is intentionally separate from the root `pyproject.toml`. Do not install the training dependencies from the repo root — the pinned versions (`torch==2.9.1+cu129`, `transformers==4.57.1`, cuDNN 9.20) are only locked inside `train/uv.lock`.
+      The `train/` environment is intentionally separate from the root `pyproject.toml`. Do not install the training dependencies from the repo root — the pinned versions (`torch==2.9.1+cu129`, `transformers==4.57.1`, cuDNN 9.20.0.48) are only locked inside `train/uv.lock`.
     </Note>
   </Step>
 

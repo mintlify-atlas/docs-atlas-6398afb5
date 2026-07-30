@@ -104,16 +104,6 @@ PixelRAG renders pages through a real browser (Chrome/Chromium) using the Chrome
 
 Each render runs in an isolated, throwaway Chrome profile — it is safe to run `pixelshot` while Chrome is already open.
 
-You can also manage the bundled binary directly:
-
-```bash
-# Download (or update) the patched headless Chrome on linux-x64
-pixelshot install-chrome
-
-# Print the path of the Chrome binary that pixelshot will use
-pixelshot which-chrome
-```
-
 <Warning>
   The `playwright` backend (`--backend playwright`) requires a separate `playwright install chromium` step. Install the `playwright` extra first: `pip install 'pixelrag[playwright]'`, then run `playwright install chromium`.
 </Warning>

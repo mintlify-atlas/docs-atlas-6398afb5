@@ -1,7 +1,7 @@
 ---
 title: "Visual Embeddings: Qwen3-VL for Screenshot Retrieval"
 sidebarTitle: "Visual Embeddings"
-description: "How PixelRAG uses a LoRA fine-tuned Qwen3-VL-Embedding-2B model to embed screenshot chunks, encode queries, and build a cosine-similarity index for visual retrieval."
+description: "How PixelRAG uses a LoRA fine-tuned Qwen3-VL-Embedding-2B model to embed screenshot chunks, encode queries, and search a cosine-similarity visual index."
 ---
 
 Retrieving over images requires an embedding model that understands visual content — not just text. Standard text embedding models cannot represent a rendered table, a chart, or a diagram in a way that lets a search query like "benchmark results for GPT-4" find the right screenshot tile. PixelRAG uses `Qwen3-VL-Embedding-2B`, a vision-language model, to embed both document screenshots and text queries into a shared vector space where visual content is retrievable by meaning.

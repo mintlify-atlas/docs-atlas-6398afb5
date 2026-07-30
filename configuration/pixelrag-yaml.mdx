@@ -1,5 +1,5 @@
 ---
-title: "pixelrag.yaml: Pipeline Configuration Reference"
+title: "pixelrag.yaml Pipeline Configuration Reference — PixelRAG"
 sidebarTitle: "pixelrag.yaml"
 description: "Complete reference for pixelrag.yaml — the config file that drives pixelrag index build from source selection through embedding and index building."
 ---
@@ -43,7 +43,7 @@ ingest:
 # Embedding model settings
 embed:
   model: Qwen/Qwen3-VL-Embedding-2B  # HuggingFace model id
-  device: auto         # auto | cuda | mps | cpu
+  device: cuda         # cuda (default) | auto | mps | cpu
 
 # Index backend settings
 index:
